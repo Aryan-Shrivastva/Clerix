@@ -58,9 +58,22 @@ def create_ticket(category: Literal["HR","IT"], description: str) -> dict:
     description = normalize(description)
     if not description or len(description)>1000 or INJECTION.search(description):
         raise ValueError("Invalid ticket description")
-    ticket_id = "CLX-"+uuid.uuid4().hex[:10].upper()
+    employee = actor()
+    safe_description = redact(description)
+    # Let the database enforce uniqueness atomically, including when separate
+    # MCP processes attempt to insert the same ID at the same time.
     with connection() as (conn,p):
-        conn.execute(f"INSERT INTO tickets(ticket_id,employee_id,category,description) VALUES ({p},{p},{p},{p})",(ticket_id,actor(),category,redact(description)))
+        for _ in range(32):
+            ticket_id = "CLX-"+uuid.uuid4().hex[:10].upper()
+            inserted = conn.execute(
+                f"INSERT INTO tickets(ticket_id,employee_id,category,description) VALUES ({p},{p},{p},{p}) "
+                "ON CONFLICT (ticket_id) DO NOTHING RETURNING ticket_id",
+                (ticket_id,employee,category,safe_description),
+            ).fetchone()
+            if inserted is not None:
+                break
+        else:
+            raise RuntimeError("Could not allocate a unique ticket ID")
     return {"ticket_id":ticket_id,"category":category,"status":"Open"}
 
 @mcp.tool()

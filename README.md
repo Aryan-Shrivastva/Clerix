@@ -279,7 +279,7 @@ Recorded from an actual acceptance run using the `sqlite` backend, with CrewAI, 
 
 ## Inspect saved tickets
 
-After creating a ticket in the chat, use **Open ticket** to view its saved ID, category, status, redacted issue, and creation time. The ticket details endpoint calls the MCP `get_ticket` tool, which only returns the requesting demo employee's tickets. If the ticket was mirrored to monday.com, its external item ID is shown too.
+After creating a ticket in the chat, use **Open ticket** to view its saved ID, category, status, redacted issue, and creation time. Ticket IDs use the `CLX-` prefix followed by 10 hexadecimal characters; the database primary key enforces uniqueness across employees, and ID collisions are retried with an atomic insert that never overwrites an existing ticket. The ticket details endpoint calls the MCP `get_ticket` tool, which only returns the requesting demo employee's tickets. If the ticket was mirrored to monday.com, its external item ID is shown too.
 
 ## Trade-offs / production improvements
 
