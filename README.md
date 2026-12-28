@@ -1,6 +1,6 @@
 # Clerix
 
-**Clerix is a voice-enabled HR and IT employee assistant** designed to answer company policy questions with verifiable sources, retrieve authorized employee records, and create support tickets. It combines a CrewAI Flow, retrieval-augmented generation (RAG), a persistent Qdrant vector database, PostgreSQL through a real Model Context Protocol (MCP) server, OpenAI Whisper and text-to-speech, and a monday.com integration. The project uses fictional company policies and employee records for a reproducible demonstration.
+**Clerix is a voice-enabled HR and IT self-service helpdesk for employees.** It answers company policy questions with verifiable sources, retrieves the requesting employee's own authorized records, and creates support tickets for HR or IT teams. It combines a CrewAI Flow, retrieval-augmented generation (RAG), a persistent Qdrant vector database, PostgreSQL through a real Model Context Protocol (MCP) server, OpenAI Whisper and text-to-speech, and a monday.com integration. The project uses fictional company policies and employee records for a reproducible demonstration.
 
 | Requirement | Implementation |
 |---|---|
@@ -124,22 +124,33 @@ Invoke-RestMethod http://localhost:6333/collections/policies
 
 To edit the authoritative policy documents, change `policies/hr.md` or `policies/it.md` and rebuild Clerix using `docker compose up --build -d clerix`. Stable point IDs and content comparison keep unchanged vectors in the persistent volume and update changed sections automatically. Qdrant does not store employee records, tickets, or conversation history. Its development dashboard is bound to localhost and is not intended to be exposed publicly. The optional `CLERIX_QDRANT_URL` setting can override the Compose default, `http://qdrant:6333`. If a configured server is unavailable, Clerix fails startup with a clear error rather than silently using a separate in-memory index.
 
-## Employee directory (fictional demo records)
+## Employee access (fictional demo)
 
-| Employee | Employee ID | Annual leave remaining |
-|---|---|---:|
-| Alex Morgan | E101 | 15 |
-| Maya Patel | E102 | 17 |
-| Sam Rivera | E103 | 12 |
+Clerix is an **employee-facing self-service portal**, not an HR administrator dashboard. Anyone opening the browser demo acts as Alex Morgan (E101), a regular employee.
 
-The public demo names map to the database's existing employee IDs. The browser uses only Alex Morgan (E101). Other fictional identities remain in the seeded database for access-control tests. Try:
+Employees can ask HR/IT policy questions, check their own leave and employee records, look up available departments, and raise or view their own support tickets. HR and IT staff can receive tickets on the configured monday.com board; there is no separate HR/admin role in Clerix.
 
+The following fictional names and IDs are seeded for demonstration and access-control testing:
+
+| Employee | Employee ID | Demo access |
+|---|---|---|
+| Alex Morgan | E101 | Active browser identity |
+| Maya Patel | E102 | Access-control test identity |
+| Sam Rivera | E103 | Access-control test identity |
+
+Only Alex's own authorized records are available in the browser. Other employees' leave balances and personal records are not accessible. The directory exposes only fictional names and IDs.
+
+Try these prompts:
+
+- `How many leave days do I have left?` - returns Alex's own leave balance.
+- `How many leave days does E101 have left?` - returns the same balance using Alex's ID.
+- `How many leave days does Maya Patel have left?` - denied because Maya is another employee.
 - `List demo employee names and IDs` - returns the fictional directory via MCP.
-- `How many leave days does Alex Morgan have left?` - returns Alex's own balance.
-- `How many leave days does E101 have left?` - same result using the ID.
-- `How many leave days does Maya Patel have left?` - denied for Alex's demo account.
-- `What department can I change to?` - the read-only MCP tool `list_departments` retrieves Alex's current department and distinct department names. The fictional HR policy explains that real transfers require openings and approvals.
-- `Which departments exist here?` - lists existing departments from the database, without exposing other employee records.
+- `What department can I change to?` - returns Alex's current department and available department names; actual transfers require openings and approvals.
+- `Which departments exist here?` - lists department names without exposing other employee records.
+- `Create an IT ticket for my broken laptop.` - saves a support ticket and attempts to create a monday.com item.
+
+The fixed demo identity is not a secure login. Production use requires server-side authentication and authorization.
 
 ## Conversation history and policy viewer
 
@@ -242,15 +253,6 @@ Use a disposable database because the bonus test creates a ticket. The GitHub Ac
 
 Generate a fresh Markdown transcript with `python -m scripts.report` or update the embedded table with `python -m scripts.report --update-readme` (set the backend first).
 
-### Results
-
-| Test environment | Passed | Failed | Skipped | Duration |
-|---|---:|---:|---:|---:|
-| Docker: real PostgreSQL, real persistent Qdrant, real MCP | **152** | 0 | 0 | 52.71 s |
-| Local: isolated SQLite and embedded Qdrant | 151 | 0 | 1 (live Qdrant server) | 124.85 s |
-
-These runs each produced one existing Pydantic dependency warning. The Docker output was verified in the project owner's terminal. Test coverage includes all 18 policy sections, source selection, numerical policy limits, employee access checks, prompt-injection refusal, PII redaction, actual MCP calls, ticket ownership/no-write behavior, Qdrant persistence and synchronization, conversation history, and voice API handling. CI explicitly checks that the running application's policy index uses the remote Qdrant server. External OpenAI and monday.com calls are mocked by automated tests, so the physical microphone, audio playback, and live-created board item still require the [manual acceptance checklist](docs/TESTING.md).
-
 ### Acceptance questions and answers
 
 <!-- TRANSCRIPT_START -->
@@ -291,7 +293,7 @@ Next steps: real SSO and server-side employee identity, database least-privilege
 
 Vercel supports HTTP application containers and Python/FastAPI functions, but [does not use Docker Compose as a deployment target](https://vercel.com/i/can-you-run-docker-compose-on-vercel). To deploy there, the API would need to be adapted for the platform, PostgreSQL and Qdrant would need to run as persistent external services, and all credentials would need to be configured as server-side environment variables. Local Compose service names (`postgres`, `qdrant`) do not resolve from a Vercel deployment. A public deployment also has operational changes: external Qdrant authentication/TLS, multi-instance speech-token signing, concurrent indexing, request timeouts, rate limits, and cross-origin handling if the frontend is hosted separately.
 
-A Docker-capable VM or container host supporting persistent volumes/private networking is a more direct fit for this architecture. Use HTTPS (needed for browser microphone permission outside localhost), private database networking, secure credentials and an authenticated demo gateway. **Do not publish this local demo with live OpenAI or monday.com credentials until authentication, authorization, rate limits and spending safeguards are in place**: the demo employee selector is a UI convention, not secure login, and the API can accept fictional employee IDs directly. The local Qdrant dashboard must remain private. No cloud deployment is needed to run or evaluate the current repository.
+A Docker-capable VM or container host supporting persistent volumes/private networking is a more direct fit for this architecture. Use HTTPS (needed for browser microphone permission outside localhost), private database networking, secure credentials and an authenticated demo gateway. **Do not publish this local demo with live OpenAI or monday.com credentials until authentication, authorization, rate limits and spending safeguards are in place**: the fixed demo employee identity is a UI convention, not secure login, and the API can accept fictional employee IDs directly. The local Qdrant dashboard must remain private. No cloud deployment is needed to run or evaluate the current repository.
 
 ## Loom walkthrough (under 5 minutes)
 
