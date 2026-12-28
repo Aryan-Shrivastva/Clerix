@@ -1,0 +1,11 @@
+crewai==1.15.23
+mcp==1.28.1
+qdrant-client==1.19.1
+fastapi==0.136.1
+uvicorn==0.46.0
+python-dotenv==1.2.2
+psycopg[binary]>=3.2,<4
+openai==2.54.0
+python-multipart==0.0.27
+pytest==9.0.2
+httpx==0.28.1

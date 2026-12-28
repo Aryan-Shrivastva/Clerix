@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0c66e4"><title>Clerix | Employee workspace</title><link rel="stylesheet" href="/static/style.css?v=clerix-character-2"></head>
+<body>
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="spark" viewBox="0 0 24 24"><path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/></symbol>
+<symbol id="chat" viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l2-4a8.5 8.5 0 1 1 15-4.5z"/><path d="M9 11h7m-7 4h4"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M4 5h6a3 3 0 0 1 3 3v13a3 3 0 0 0-3-3H4zm9 3a3 3 0 0 1 3-3h5v13h-5a3 3 0 0 0-3 3"/></symbol>
+<symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18m-12 5 2 2 4-4"/></symbol>
+<symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3m1-15a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/></symbol>
+<symbol id="ticket" viewBox="0 0 24 24"><path d="M3 7h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM14 7v3m0 3v2m0 2v2"/></symbol>
+<symbol id="key" viewBox="0 0 24 24"><circle cx="8" cy="8" r="5"/><path d="m12 12 8 8m-4-4 3-3m-1 5 3-3"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 3 3 7v5c0 5 5 8 9 10 4-2 9-5 9-10V7zM8 12l3 3 5-5"/></symbol>
+<symbol id="mic-icon" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+<symbol id="send-icon" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></symbol>
+<symbol id="activity" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></symbol>
+</defs></svg>
+<div class="shell">
+<aside class="sidebar">
+  <div class="brand"><span class="mark"><svg class="icon"><use href="#spark"/></svg></span><div>clerix<span class="brand-dot">.</span><small>Employee workspace</small></div></div>
+  <button id="new-chat" class="new-chat"><span>+</span> New conversation</button>
+  <div class="side-label">WORKSPACE</div>
+  <button id="start-chat" class="nav-active"><svg class="icon"><use href="#chat"/></svg> Assistant</button>
+  <div class="side-label">QUICK ACTIONS</div>
+  <button class="nav-link" data-question="How many leave days do I have left?"><svg class="icon violet"><use href="#calendar"/></svg> My leave balance</button>
+  <button class="nav-link" data-question="List demo employee names and IDs"><svg class="icon cyan"><use href="#people"/></svg> Employee directory</button>
+  <button class="nav-link" data-draft="Create an IT ticket for "><svg class="icon peach"><use href="#ticket"/></svg> Raise a ticket</button>
+  <div class="side-label">POLICY LIBRARY</div>
+  <a class="nav-link" href="/api/policies/hr.md" data-policy="hr.md"><svg class="icon"><use href="#book"/></svg> HR handbook <span>&#8599;</span></a>
+  <a class="nav-link" href="/api/policies/it.md" data-policy="it.md"><svg class="icon"><use href="#book"/></svg> IT handbook <span>&#8599;</span></a>
+  <button id="history-toggle" class="history-toggle" type="button" aria-expanded="false" aria-label="Conversation history">History</button>
+  <section class="history-section" aria-label="Past conversations">
+    <div class="side-label history-label">RECENT CONVERSATIONS</div>
+    <div id="history-list" class="history-list"><p class="history-empty">Loading conversations...</p></div>
+  </section>
+  <div class="secure-card"><svg class="icon"><use href="#shield"/></svg><strong>Privacy-first</strong><small>Protected employee data &amp; safe responses</small></div>
+</aside>
+<main>
+<header><div class="page-title"><strong>Assistant</strong><span> / Clerix workspace</span></div><div class="header-tools"><span class="online" id="online-badge"><i></i><span id="connection">Connecting</span></span><div class="employee-select"><span class="employee-avatar" id="employee-avatar">AM</span><span>Demo employee<strong class="employee-name">Alex Morgan &middot; E101</strong></span></div></div></header>
+<div class="workspace">
+<div class="chat-column">
+<section id="conversation" aria-live="polite" class="conversation">
+<div id="welcome" class="welcome">
+<div class="hero">
+  <div class="hero-copy"><span class="hero-tag"><svg class="icon"><use href="#spark"/></svg> YOUR AI SUPPORT PARTNER</span><h1>Hi, <span id="greeting-name">Alex</span>.<br>Let's make work easier.</h1><p>Ask about policies, employee information or IT issues. Type naturally or talk to Clerix.</p><button id="hero-voice" class="hero-voice"><svg class="icon"><use href="#mic-icon"/></svg> Try voice assistant <span>&#8599;</span></button></div>
+  <div class="orb-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orb"><svg class="icon"><use href="#spark"/></svg></div><i class="star star-one">&#10022;</i><i class="star star-two">&#10022;</i><i class="star star-three">&#10022;</i></div>
+</div>
+<div class="section-heading"><h2>What can we help with?</h2><span>Choose an action or ask anything about HR or IT.</span></div>
+<div class="suggestions">
+<button class="suggest lavender" data-question="How many leave days do I have left?"><span class="suggest-icon"><svg class="icon"><use href="#calendar"/></svg></span><span class="card-copy"><strong>Leave balance</strong><small>Check remaining days</small></span><svg class="icon card-arrow"><use href="#arrow"/></svg></button>
+<button class="suggest mint" data-question="What is the remote work policy?"><span class="suggest-icon"><svg class="icon"><use href="#book"/></svg></span><span class="card-copy"><strong>Company policies</strong><small>Remote work and HR</small></span><svg class="icon card-arrow"><use href="#arrow"/></svg></button>
+<button class="suggest blue" data-question="List demo employee names and IDs"><span class="suggest-icon"><svg class="icon"><use href="#people"/></svg></span><span class="card-copy"><strong>Employee directory</strong><small>Find names and IDs</small></span><svg class="icon card-arrow"><use href="#arrow"/></svg></button>
+<button class="suggest coral" data-draft="Create an IT ticket for "><span class="suggest-icon"><svg class="icon"><use href="#ticket"/></svg></span><span class="card-copy"><strong>Create a ticket</strong><small>Get help with an issue</small></span><svg class="icon card-arrow"><use href="#arrow"/></svg></button>
+<button class="suggest amber" data-question="How do I reset my password?"><span class="suggest-icon"><svg class="icon"><use href="#key"/></svg></span><span class="card-copy"><strong>Password reset</strong><small>Get back into your account</small></span><svg class="icon card-arrow"><use href="#arrow"/></svg></button>
+<button class="suggest rose" data-question="How can I connect to the company VPN?"><span class="suggest-icon"><svg class="icon"><use href="#shield"/></svg></span><span class="card-copy"><strong>VPN and security</strong><small>Stay connected securely</small></span><svg class="icon card-arrow"><use href="#arrow"/></svg></button>
+</div>
+</div>
+</section>
+<div class="composer-area">
+  <div id="mascot-dock" class="mascot-dock" data-state="quiet" aria-hidden="true">
+    <!-- Original Clerix mascot, a blue star-shaped cartoon companion. Inline art keeps
+         the complete character visible even before its animation stylesheet loads. -->
+    <svg id="clerix-mascot" class="clerix-mascot" xmlns="http://www.w3.org/2000/svg" width="124" height="132" viewBox="0 0 220 236" aria-hidden="true">
+      <defs>
+        <linearGradient id="mascot-blue" x1="0" y1="0" x2=".85" y2="1">
+          <stop offset="0" stop-color="#85caff"/><stop offset=".36" stop-color="#389bff"/><stop offset=".76" stop-color="#0c66e4"/><stop offset="1" stop-color="#0750b8"/>
+        </linearGradient>
+        <linearGradient id="mascot-sole" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#edf5ff"/><stop offset="1" stop-color="#b6d5f3"/></linearGradient>
+        <linearGradient id="mascot-glove" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e0efff"/></linearGradient>
+        <linearGradient id="mascot-eye-glow" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e3f4ff"/></linearGradient>
+      </defs>
+      <ellipse class="character-shadow" cx="110" cy="225" rx="64" ry="6" fill="#172b4d" opacity=".13"/>
+      <g class="character-bounce" stroke="#173b73" stroke-linecap="round" stroke-linejoin="round">
+        <!-- Rubber-hose limbs and little sneakers. -->
+        <path d="M87 157 Q84 180 78 199 M132 157 Q134 181 144 198" fill="none" stroke-width="10"/>
+        <path d="M87 160 Q85 179 79 196 M132 160 Q134 180 143 196" fill="none" stroke="#3984df" stroke-width="3.1"/>
+        <g class="character-shoe-left" stroke-width="3.5">
+          <path d="M73 192c-4 1-7 7-9 11-3 4-17 4-21 11-3 5 0 10 8 10h38c6 0 9-5 8-11l-2-13c-1-6-6-7-10-7l-12-1z" fill="#0c66e4"/>
+          <path d="M44 216q16 3 28 0l24-2 1 5q-1 6-8 6H52q-9 0-10-5z" fill="url(#mascot-sole)"/>
+          <path d="M63 206l11 2m-6-6 10 2" fill="none" stroke="#fff" stroke-width="2.4"/>
+          <path d="M49 211q6-2 10 0" fill="none" stroke="#85b8ff" stroke-width="2.7"/>
+        </g>
+        <g class="character-shoe-right" stroke-width="3.5">
+          <path d="M137 193c-5 1-9 6-10 12l-2 12c-1 6 4 8 11 8h37c8 0 10-5 7-10-4-7-17-8-22-13l-5-8c-4-3-10-3-16-1z" fill="#0c66e4"/>
+          <path d="M126 216l24 1 29-1 2 5q-2 4-9 4h-36q-9 0-11-5z" fill="url(#mascot-sole)"/>
+          <path d="M146 204l10-2m-7 6 11-2" fill="none" stroke="#fff" stroke-width="2.4"/>
+          <path d="M164 211q5-2 10 0" fill="none" stroke="#85b8ff" stroke-width="2.7"/>
+        </g>
+        <!-- A friendly waving hand and relaxed opposite arm. -->
+        <g class="character-wave-arm">
+          <path d="M60 101Q37 102 26 81Q19 69 24 54" fill="none" stroke-width="9"/>
+          <path d="M60 101Q37 102 26 81Q19 69 24 54" fill="none" stroke="#59a5ff" stroke-width="3"/>
+          <path d="M15 57q-7-3-7-8 1-3 5-4l-4-13q-2-5 2-7 4-2 7 3l5 11-1-16q0-5 4-5 5 0 5 5l2 15 4-12q2-4 6-2 4 2 1 7l-5 15q5-4 8 0 2 4-2 9-5 5-10 7-11 3-20-5z" fill="url(#mascot-glove)" stroke-width="3.1"/>
+          <path d="M16 48q9-3 15 4m-2-10q6 2 7 7" fill="none" stroke-width="2"/>
+          <path d="M16 59l17 5-2 7-17-5z" fill="#fff" stroke-width="2.8"/>
+        </g>
+        <path d="M164 104q23 5 27 24 5 18-11 25" fill="none" stroke-width="9"/>
+        <path d="M164 104q23 5 27 24 5 18-11 25" fill="none" stroke="#59a5ff" stroke-width="3"/>
+        <g stroke-width="3">
+          <path d="M178 146l12-2 4 10-12 5z" fill="#fff"/>
+          <path d="M181 154q7-5 13 0 7 7 2 14-4 5-9 5-7 0-12-6-5-6-1-10 3-3 7 1l2 3q0-4-2-7z" fill="url(#mascot-glove)"/>
+          <path d="M184 161l9 4m-14 0 9 5" fill="none" stroke-width="1.8"/>
+        </g>
+        <!-- Rounded five-point star, visually distinct from a clock or robot. -->
+        <path d="M102 13q7-11 14 1l22 39q4 7 13 8l41 5q13 2 4 13l-31 32q-5 5-3 13l8 43q2 15-11 9l-41-20q-7-4-15 0l-38 21q-12 6-11-8l7-43q1-8-5-14L26 82Q15 71 29 67l42-7q8-1 12-9z" fill="url(#mascot-blue)" stroke-width="4"/>
+        <path d="M103 24l-19 37q-5 8-15 10l-35 6" fill="none" stroke="#c2e5ff" stroke-width="4" opacity=".8"/>
+        <path d="M33 84l26 26q8 8 6 17l-6 32" fill="none" stroke="#9fd3ff" stroke-width="2.3" opacity=".55"/>
+        <path d="M158 118l-1 6 7 39-44-22" fill="none" stroke="#003d99" stroke-width="3" opacity=".32"/>
+        <path d="M167 76q9-2 18 1" fill="none" stroke="#b3d4ff" stroke-width="3" opacity=".55"/>
+        <!-- The face is vector-drawn so eyes and mouth can animate independently. -->
+        <ellipse cx="79" cy="111" rx="11" ry="5.3" fill="#ff9d92" stroke="none" opacity=".9"/>
+        <ellipse cx="143" cy="111" rx="11" ry="5.3" fill="#ff9d92" stroke="none" opacity=".9"/>
+        <path d="M75 68q10-8 22-2m23 0q12-6 22 2" fill="none" stroke="#173b73" stroke-width="3.1" class="character-brows"/>
+        <g class="character-eye character-eye-left">
+          <path d="M73 89c0-16 7-24 17-24 11 0 18 11 17 26-1 13-7 18-17 18-10 0-17-6-17-20z" fill="url(#mascot-eye-glow)" stroke-width="2.7"/>
+          <ellipse cx="92" cy="88" rx="8.2" ry="12.3" fill="#163a68" stroke="none"/>
+          <ellipse cx="89" cy="83.5" rx="3.2" ry="4.3" fill="#fff" stroke="none"/>
+          <circle cx="95" cy="94" r="1.6" fill="#7bbcff" stroke="none"/>
+        </g>
+        <g class="character-eye character-eye-right">
+          <path d="M115 89c0-15 7-24 17-24 11 0 18 10 18 25-1 14-7 19-18 19-10 0-17-6-17-20z" fill="url(#mascot-eye-glow)" stroke-width="2.7"/>
+          <ellipse cx="134" cy="88" rx="8.2" ry="12.3" fill="#163a68" stroke="none"/>
+          <ellipse cx="131" cy="83.5" rx="3.2" ry="4.3" fill="#fff" stroke="none"/>
+          <circle cx="137" cy="94" r="1.6" fill="#7bbcff" stroke="none"/>
+        </g>
+        <path class="character-smile" d="M98 119q12 11 25 0" fill="none" stroke="#173b73" stroke-width="3.5"/>
+        <g class="character-mouth" opacity="0">
+          <path d="M97 117q14-4 27 0-1 18-13 18-12 0-14-18z" fill="#173b73" stroke-width="2.1"/>
+          <path d="M104 131q8-7 14 0-8 6-14 0z" fill="#ff9e94" stroke="none"/>
+          <path d="M101 118q10-2 19 0l-2 3h-15z" fill="#fff" stroke="none"/>
+        </g>
+        <path class="character-listen-mouth" d="M107 122q4-6 8 0 2 5-4 5-5 0-4-5z" fill="#173b73" stroke="none" opacity="0"/>
+      </g>
+    </svg>
+    <div class="mascot-caption"><span id="mascot-state">Quiet mode</span><div class="mascot-sound"><i></i><i></i><i></i></div></div>
+  </div>
+  <div id="recording-strip" class="recording-strip" hidden><span class="record-dot"></span><div class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><strong>Listening...</strong><span>Tap the mic to stop</span></div>
+  <form id="composer"><textarea id="question" placeholder="Ask Clerix anything about HR or IT..." rows="1" maxlength="2000" aria-label="Your question"></textarea><div class="controls"><button type="button" id="mic" title="Speak your question" aria-label="Speak your question"><svg class="icon"><use href="#mic-icon"/></svg></button><button type="submit" id="send" aria-label="Send question" title="Send question"><svg class="icon"><use href="#send-icon"/></svg></button></div></form>
+  <div class="foot"><span id="voice-status" role="status">Voice and text share the same safeguards.</span><label class="speech-toggle"><input id="speak" type="checkbox"><span class="toggle-track"></span> Read answers aloud</label></div>
+  <small class="disclaimer">Demo workspace &middot; Fictional employee records &middot; Never enter sensitive information.</small>
+</div>
+</div>
+<aside class="activity-rail">
+  <h2>Session overview</h2><p>Your activity in this conversation</p>
+  <div class="metrics">
+    <div class="metric purple"><svg class="icon"><use href="#chat"/></svg><strong id="metric-questions">0</strong><small>Questions</small></div>
+    <div class="metric green"><svg class="icon"><use href="#book"/></svg><strong id="metric-sources">0</strong><small>Policy sources</small></div>
+    <div class="metric orange"><svg class="icon"><use href="#ticket"/></svg><strong id="metric-tickets">0</strong><small>Tickets created</small></div>
+    <div class="metric pink"><svg class="icon"><use href="#activity"/></svg><strong id="metric-synced">0</strong><small>monday.com synced</small></div>
+  </div>
+  <div class="rail-heading"><h3>Recent activity</h3><svg class="icon"><use href="#activity"/></svg></div>
+  <div id="activity-list" class="activity-list"><p class="empty-activity">Start a conversation to see your activity here.</p></div>
+</aside>
+</div>
+</main>
+</div>
+<dialog id="policy-dialog" aria-labelledby="policy-title">
+  <div class="policy-header"><div><span class="policy-eyebrow"><svg class="icon"><use href="#book"/></svg> Policy library</span><h2 id="policy-title">Company handbook</h2></div><button id="close-policy" class="close-policy" type="button" aria-label="Close policy">&times;</button></div>
+  <div id="policy-content" class="policy-content"></div>
+</dialog>
+<script src="/static/app.js?v=clerix-character-2"></script>
+</body>
+</html>

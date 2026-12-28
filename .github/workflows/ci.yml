@@ -1,0 +1,22 @@
+name: Clerix integration
+on:
+  push:
+  pull_request:
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Launch app, seeded PostgreSQL and persistent Qdrant
+        run: docker compose up --build -d --wait
+      - name: Verify running application uses the remote policy index
+        run: docker compose exec -T clerix python -c "import json,urllib.request; data=json.load(urllib.request.urlopen('http://127.0.0.1:8000/api/policy-index')); assert data['backend']=='remote' and data['indexed_sections']>0, data; print(data)"
+      - name: Validate PostgreSQL MCP and Qdrant integration
+        run: docker compose exec -T -e CLERIX_TEST_POSTGRES=1 clerix python -m pytest -q
+      - name: Logs if failed
+        if: failure()
+        run: docker compose logs
+      - name: Clean up
+        if: always()
+        run: docker compose down -v
