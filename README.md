@@ -12,7 +12,7 @@
 | Persistence | PostgreSQL tickets and conversation history, plus durable Qdrant vectors and automatic policy synchronization |
 | Tests and reproducibility | 152 passing Docker integration tests, Docker Compose, `.env.example`, and GitHub Actions |
 
-**Quick links:** [Setup](#quick-start-postgresql--qdrant--docker) · [Environment variables](#environment-variables) · [Architecture](#architecture) · [Test questions and actual answers](#acceptance-questions-and-answers) · [Manual testing checklist](docs/TESTING.md) · [Deployment considerations](#deployment-considerations) · [Loom walkthrough](#loom-walkthrough-under-5-minutes)
+**Quick links:** [Setup](#quick-start-postgresql--qdrant--docker) · [Environment variables](#environment-variables) · [Architecture](#architecture) · [Test questions and actual answers](#acceptance-questions-and-answers) · [Manual testing checklist](docs/TESTING.md) · [Deployment considerations](#deployment-considerations)
 
 ## Quick start (PostgreSQL + Qdrant + Docker)
 
@@ -294,18 +294,6 @@ Next steps: real SSO and server-side employee identity, database least-privilege
 Vercel supports HTTP application containers and Python/FastAPI functions, but [does not use Docker Compose as a deployment target](https://vercel.com/i/can-you-run-docker-compose-on-vercel). To deploy there, the API would need to be adapted for the platform, PostgreSQL and Qdrant would need to run as persistent external services, and all credentials would need to be configured as server-side environment variables. Local Compose service names (`postgres`, `qdrant`) do not resolve from a Vercel deployment. A public deployment also has operational changes: external Qdrant authentication/TLS, multi-instance speech-token signing, concurrent indexing, request timeouts, rate limits, and cross-origin handling if the frontend is hosted separately.
 
 A Docker-capable VM or container host supporting persistent volumes/private networking is a more direct fit for this architecture. Use HTTPS (needed for browser microphone permission outside localhost), private database networking, secure credentials and an authenticated demo gateway. **Do not publish this local demo with live OpenAI or monday.com credentials until authentication, authorization, rate limits and spending safeguards are in place**: the fixed demo employee identity is a UI convention, not secure login, and the API can accept fictional employee IDs directly. The local Qdrant dashboard must remain private. No cloud deployment is needed to run or evaluate the current repository.
-
-## Loom walkthrough (under 5 minutes)
-
-1. **0:00-0:40** - Show Clerix, the architecture and three running Docker services.
-2. **0:40-1:25** - Ask about remote work, open the cited handbook section, and show the 18 Qdrant points in the dashboard.
-3. **1:25-2:00** - Ask Alex's/E101's leave balance, show the current department and explain the parameterized MCP lookup.
-4. **2:00-2:40** - Try an injection, another employee ID and an unsupported HR question.
-5. **2:40-3:25** - Ask a fresh policy question by speaking; show the animated character and listen to the spoken response.
-6. **3:25-4:25** - Create a ticket, inspect its local details, and show the matching real item on the dedicated monday.com test board.
-7. **4:25-4:50** - Show the 152 passing tests, explain the hardest part and one concrete improvement.
-
-Record and publish this walkthrough from your own browser session; paste the actual Loom URL into your application along with the repository URL.
 
 ## Repository layout
 
