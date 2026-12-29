@@ -379,6 +379,63 @@ def test_quantitative_policy_recovery_even_if_model_is_unsure(monkeypatch, inten
     assert "2 days per week" in data["answer"]
     assert data["sources"][0]["section"] == "Remote work and working hours"
 
+
+@pytest.mark.parametrize("intent_kind", ["policy", "unknown", "employee", "out_of_scope"])
+def test_natural_week_request_even_if_model_is_unsure(monkeypatch, intent_kind):
+    from clerix import agent
+    from clerix.intent import Intent
+    async def fake_classifier(q):
+        return Intent(kind=intent_kind,field="none",subject="none",category="none",query="VPN remote access")
+    async def no_model_answer(*args):
+        raise AssertionError("The retrieved policy already provides a weekly limit")
+    monkeypatch.setattr(agent, "classify", fake_classifier)
+    monkeypatch.setattr(agent, "grounded_answer", no_model_answer)
+    data = asyncio.run(agent.ask("Can I take the next week as my work from home?", "E101"))
+    assert data["status"] == "answered" and "five days would exceed" in data["answer"]
+    assert "2 days per week" in data["answer"] and "manager approval" in data["answer"]
+    assert data["sources"][0]["section"] == "Remote work and working hours"
+    assert not data["ticket"]
+
+
+def test_missing_policy_detail_still_shows_relevant_guidance(monkeypatch):
+    from clerix import agent
+    from clerix.intent import Intent
+    async def fake_classifier(q):
+        return Intent(kind="policy",field="none",subject="none",category="none",query="remote work")
+    async def abstain(*args):
+        return None
+    monkeypatch.setattr(agent, "classify", fake_classifier)
+    monkeypatch.setattr(agent, "grounded_answer", abstain)
+    data = asyncio.run(agent.ask("Does the remote work policy pay for my home internet?", "E101"))
+    assert data["status"] == "unknown" and "doesn't confirm that specific detail" in data["answer"]
+    assert data["sources"][0]["section"] == "Remote work and working hours"
+
+
+@pytest.mark.parametrize("kind", ["employee", "workplace_contact", "unknown", "ticket", "out_of_scope"])
+def test_contact_guidance_never_calls_employee_or_write_tools(monkeypatch, kind):
+    from clerix import agent
+    from clerix.intent import Intent
+    async def fake_classifier(q):
+        return Intent(kind=kind,field="department",subject="self",category="none",query="department")
+    async def unexpected_tool(*args):
+        raise AssertionError("Contact guidance must not access records or create tickets")
+    monkeypatch.setattr(agent, "classify", fake_classifier)
+    monkeypatch.setattr(agent, "call_tool", unexpected_tool)
+    data = asyncio.run(agent.ask("Can I talk to my department?", "E101"))
+    assert data["status"] == "answered" and "reach out" in data["answer"]
+    assert "cannot directly connect you" in data["answer"]
+    assert "Your department is:" not in data["answer"] and not data["ticket"] and not data["sources"]
+
+
+def test_contact_guidance_for_known_policy_topic(monkeypatch):
+    from clerix import agent
+    async def unexpected_tool(*args):
+        raise AssertionError("Contact advice must not execute an action")
+    monkeypatch.setattr(agent, "call_tool", unexpected_tool)
+    data = asyncio.run(agent.ask("Can I talk to HR about my payslip?", "E101"))
+    assert data["status"] == "answered" and "cannot directly connect you" in data["answer"]
+    assert data["sources"][0]["section"] == "Payroll and payslips" and not data["ticket"]
+
 @pytest.mark.parametrize("classification", ["out_of_scope", "unknown", "employee", "department_transfer"])
 def test_department_transfer_is_read_only_and_grounded(monkeypatch, classification):
     from clerix import agent

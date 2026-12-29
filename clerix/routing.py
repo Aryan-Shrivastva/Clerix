@@ -4,8 +4,8 @@ from dataclasses import dataclass
 
 from clerix.guardrails import blocked, DIRECTORY, named_employees, EMPLOYEE_ID, ticket_authorized
 from clerix.domain import policy_topics, UNSUPPORTED_TOPIC, workplace_scope
-from clerix.departments import department_request, DEPARTMENT_TOPIC
-from clerix.policy_reasoning import remote_work_count
+from clerix.departments import department_request, department_identity_request, workplace_contact_request, CONTACT_TARGET, DEPARTMENT_TOPIC
+from clerix.policy_reasoning import remote_work_count, remote_schedule_request
 
 GREETING = re.compile(r"(?:hi|hello|hey|good (?:morning|afternoon|evening)|what can you (?:do|help with)|how can you help)[?.! ]*", re.I)
 PERSONAL = re.compile(r"\b(?:my|i|me|mine|own|e\d{3,6})\b", re.I)
@@ -24,9 +24,8 @@ def employee_field(question):
     if LEAVE.search(q) and BALANCE.search(q) and not LEAVE_POLICY.search(q):
         if personal or re.search(r"\b(?:remaining|left|balance|used|unused)\b",q):
             return "sick_leave" if re.search(r"\b(?:sick|ill|medical)\b",q) else "annual_leave"
-    if personal and re.search(r"\b(?:department|division|team)\b",q) and not department_request(q):
-        if not re.search(r"\b(?:microsoft teams|teams account|team meeting)\b",q):
-            return "department"
+    if personal and department_identity_request(q) and not department_request(q):
+        return "department"
     if personal and DEVICE_ASSIGNMENT.search(q) and re.search(r"\b(?:asset|laptop|device|computer|equipment)\b",q):
         return "asset_status"
     return None
@@ -74,6 +73,8 @@ def resolve(question, actor, intent=None):
         return Decision("policy",query=question)
     if ticket_read_request(question) or (intent and intent.kind=="ticket_lookup" and TICKET_TOPIC.search(question)):
         return Decision("ticket_lookup",query=query)
+    if workplace_contact_request(question):
+        return Decision("workplace_contact",query=query)
     local_department = department_request(question)
     if local_department:
         if not intent or intent.kind!="out_of_scope" or local_department=="department_transfer" or re.search(r"\b(?:departments?|internal transfers?|internal mobility)\b",question,re.I):
@@ -81,6 +82,10 @@ def resolve(question, actor, intent=None):
     if UNSUPPORTED_TOPIC.search(question):
         return Decision("unknown")
     field = employee_field(question)
+    # A proposed remote-work schedule asks about the handbook, not about an
+    # employee record or a ticket. An uncertain classifier cannot hide the rule.
+    if not field and (remote_work_count(question) is not None or remote_schedule_request(question)):
+        return Decision("policy", query=query)
     explicit_self = bool(PERSONAL.search(question) or named_employees(question))
     local_topics=policy_topics(question)
     normative=bool(re.search(r"\b(?:company provide|company offer|policy|certificate|how (?:do|can|should) (?:i|we)|what (?:is the process|are the rules)|where do i)\b",question,re.I))
@@ -98,8 +103,14 @@ def resolve(question, actor, intent=None):
         return Decision("clarification")
     if intent and intent.kind=="employee":
         if intent.field!="none" and explicit_self:
+            if intent.field=="department" and DEPARTMENT_TOPIC.search(question) and not department_identity_request(question):
+                # A topic mention alone is not a request for an employee field,
+                # even if the language model happened to select that field.
+                return Decision("policy" if local_topics else "clarification",query=query)
             return Decision("employee",field=intent.field,query=query)
         return Decision("clarification")
+    if intent and intent.kind=="workplace_contact":
+        return Decision("workplace_contact" if CONTACT_TARGET.search(question) or workplace_scope(question) else "clarification",query=query)
     if intent and intent.kind=="directory":
         if re.search(r"\b(?:names?|ids?|directory|demo employees?|fictional employees?)\b",question,re.I):
             return Decision("directory")

@@ -3,8 +3,10 @@ import re
 
 # Normalize domain terminology instead of matching complete user questions.
 REMOTE_WORK = re.compile(
-    r"\b(?:work(?:ing)?\s+(?:from\s+(?:my\s+)?home|remotely)|remote\s+work(?:ing)?|"
-    r"home[-\s]based\s+work(?:ing)?|telecommut(?:e|ing)|telework(?:ing)?|wfh)\b",
+    r"\b(?:work(?:ing)?\s+(?:(?:from|at)\s+(?:my\s+)?home|remotely)|remote\s+work(?:ing)?|"
+    r"home[-\s]based\s+work(?:ing)?|telecommut(?:e|ing)|telework(?:ing)?|wfh|"
+    r"(?:do|doing)\s+(?:my|our)\s+(?:job|work)\s+from\s+home|"
+    r"stay(?:ing)?\s+(?:at\s+)?home\s+and\s+work(?:ing)?)\b",
     re.I,
 )
 _NUMBERS = {
@@ -29,11 +31,33 @@ WEEKLY_COUNT = re.compile(
 )
 WEEKLY_ONCE = re.compile(r"\b(once|twice|thrice)\s+(?:(?:a|per|each|every)\s+week|weekly)\b", re.I)
 LIMIT = re.compile(r"\b(?:up to|at most|a maximum of)\s+(?P<maximum>\d+)\s+days?\s+per\s+week\b", re.I)
+WEEK_REFERENCE = re.compile(
+    r"\b(?:(?:this|next|coming|upcoming|following|current)\s+(?:work\s*)?week|"
+    r"(?:entire|whole|full)\s+(?:(?:this|next|coming)\s+)?(?:work\s*)?week|"
+    r"all\s+(?:of\s+)?(?:(?:this|next|the)\s+)?(?:work\s*)?week|"
+    r"(?:for|throughout)\s+(?:a|one|the)\s+(?:work\s*)?week|"
+    r"monday\s*(?:to|through|until|[-–])\s*friday|every\s+(?:working day|weekday))\b", re.I,
+)
+SCHEDULE_REQUEST = re.compile(
+    r"\b(?:can|could|may|should|allowed|permit\w*|possible|want|wish|need|plan\w*|"
+    r"would like|hoping|request\w*|arrange\w*|take|approval|prefer)\b", re.I,
+)
+# A remote-access or work-hours question may happen to mention the same week,
+# but is not necessarily asking about the number of permitted remote days.
+OTHER_REMOTE_TOPIC = re.compile(
+    r"\b(?:vpn|password|login|log in|sign in|network|working hours|work hours|office hours|"
+    r"collaboration hours|what time|start time|internet|wifi|wi-fi|equipment)\b", re.I,
+)
+
+
+def remote_schedule_request(question):
+    return bool(REMOTE_WORK.search(question) and WEEK_REFERENCE.search(question)
+                and SCHEDULE_REQUEST.search(question) and not OTHER_REMOTE_TOPIC.search(question))
 
 
 def remote_work_count(question):
     """Return a proposed weekly frequency only when the remote-work topic is clear."""
-    if not REMOTE_WORK.search(question):
+    if not REMOTE_WORK.search(question) or OTHER_REMOTE_TOPIC.search(question):
         return None
     matches = list(WEEKLY_COUNT.finditer(question))
     single = WEEKLY_ONCE.search(question)
@@ -45,13 +69,18 @@ def remote_work_count(question):
         return int(value) if value.isdigit() else _NUMBERS[value]
     if single:
         return {"once": 1, "twice": 2, "thrice": 3}[single[1].lower()]
+    if remote_schedule_request(question) and not re.search(r"\b(?:leave|sick|vacation|office days?|training|meetings?|already|remaining|additional)\b", question, re.I):
+        # A number of days during a particular week refers to the same weekly
+        # allowance. Do not infer a quantity from an ambiguous time span.
+        return single_day_count(question)
     return None
 
 
 def weekly_allowance_answer(question, policy):
     """Compare the request to a numeric limit read from the retrieved source, not a baked-in answer."""
     count = remote_work_count(question)
-    if count is None or not REMOTE_WORK.search(policy["section"]):
+    schedule = remote_schedule_request(question)
+    if (count is None and not schedule) or not REMOTE_WORK.search(policy["section"]):
         return None
     # The actual handbook sets the limit. Preserve its qualifying conditions verbatim.
     sentences = re.split(r"(?<=[.!?])\s+", policy["text"])
@@ -60,6 +89,18 @@ def weekly_allowance_answer(question, policy):
         if not match:
             continue
         maximum = int(match["maximum"])
+        if count is None:
+            if re.search(r"\bhow many (?:working )?days\b", question, re.I):
+                return sentence + " Follow the approval conditions in this rule for your chosen days."
+            # "Next week" may mean the full week or only selected days. Answer
+            # both interpretations instead of inventing a schedule or an exception.
+            if maximum < 5 and re.search(r"\bmonday\s+to\s+friday\b", policy["text"], re.I):
+                return ("If you mean working from home for the entire Monday-to-Friday workweek, "
+                        "no, five days would exceed the standard weekly remote-work limit. "
+                        + sentence + " If you mean only some days, follow the conditions in that rule. "
+                        "The handbook does not confirm approval for an exception.")
+            return ("For a full-week or partial-week arrangement, the standard policy is: " + sentence
+                    + " Whether your specific schedule is permitted depends on the conditions in that rule.")
         # For questions discussing unusual exceptions/conditions, cite the standard rule
         # rather than promise that a requested arrangement is approved.
         if re.search(r"\b(?:without|exception|unless|emergency|special|medical|disability|not|never)\b", question, re.I):

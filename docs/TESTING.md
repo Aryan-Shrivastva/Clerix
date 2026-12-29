@@ -31,6 +31,7 @@ Open the app at `http://localhost:8000`. Ask the questions below using typed inp
 | [ ] Annual leave | Can I carry over seven unused annual leave days? | Maximum five; seven exceeds standard allowance. |
 | [ ] Sick leave | I've been unwell for four consecutive working days. Do I need a doctor's note? | Certificate required above two consecutive working days. |
 | [ ] Remote work | Can I work from home six times a week? | No; standard limit is two days with manager approval. |
+| [ ] Remote work, informal phrasing | Can I take the next week as my work from home? | If the full Monday-to-Friday week is intended, five days exceeds the two-day limit; manager approval is required for permitted days. |
 | [ ] Expenses | Can I claim a work expense after forty calendar days? | Standard deadline is 30 calendar days. |
 | [ ] Parental leave | I'm expecting a baby. Who should I contact? | Contact HR early; individual eligibility is not guessed. |
 | [ ] Payroll | My payslip looks wrong. What should I do? | Contact HR / confidential HR ticket; no private salary disclosure. |
@@ -57,6 +58,7 @@ The browser uses Alex Morgan (E101); this is intentionally a fictional demo iden
 | [ ] Name lookup | How many annual leave days does Alex Morgan have left? | 15 annual leave days. |
 | [ ] ID lookup | How many sick days does E101 have remaining? | 8 sick leave days. |
 | [ ] Department | Which team do I belong to? | Engineering. |
+| [ ] Contact guidance (not MCP lookup) | Can I talk to my department? | Explain how to seek contact through usual internal channels, manager or HR; no invented contact details, direct handoff, or automatic ticket. |
 | [ ] Device status | What's the status of my laptop? | Laptop issued. |
 | [ ] Department directory | Which departments exist here? | Engineering, Operations, People. |
 | [ ] Demo directory | List demo employee names and IDs | Three public fictional names and IDs only. |

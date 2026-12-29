@@ -11,7 +11,7 @@
 | Voice | OpenAI Whisper speech-to-text and OpenAI TTS; identical text/voice guardrails and an animated speaking character |
 | Ticket creation (bonus) | Local `create_ticket` MCP tool plus automatic monday.com item creation when configured |
 | Persistence | PostgreSQL tickets and conversation history, plus durable Qdrant vectors and automatic policy synchronization |
-| Tests and reproducibility | 159 local tests passed (one live-Qdrant test skipped), Docker Compose, `.env.example`, and GitHub Actions |
+| Tests and reproducibility | 196 tests passed locally (one live-Qdrant test skipped); prior Docker integration run: 160 tests passed with PostgreSQL and persistent Qdrant. Docker Compose, `.env.example`, and GitHub Actions |
 
 **Quick links:** [Setup](#quick-start-postgresql--qdrant--docker) · [Environment variables](#environment-variables) · [Architecture](#architecture) · [Test questions and actual answers](#acceptance-questions-and-answers) · [Manual testing checklist](docs/TESTING.md) · [Deployment considerations](#deployment-considerations)
 
@@ -94,6 +94,8 @@ flowchart TD
     D --> F[LangGraph authorization and routing]
     G -->|Hard refusal| A
     F -->|Policy| V[Qdrant vector index]
+    F -->|Contact guidance| A
+    F -->|Contact with policy question| V
     V --> A[Approved answer and sources]
     F -->|Employee or ticket| C[MCP client]
     C <-->|stdio JSON-RPC| M[FastMCP server]
@@ -222,6 +224,7 @@ The fictional policy library contains 18 indexed sections: nine HR and nine IT. 
 | Parental leave | I'm expecting a baby. Who should I contact? |
 | Payroll procedures | My payslip looks wrong. What should I do? |
 | Internal transfers | What department can I change to? |
+| Workplace contact | Can I talk to my department? |
 | HR requests | How can I update my personal phone? |
 | Onboarding | I'm a new hire. What should I do on my first day at work? |
 | Employee records | How much of my paid time off do I have left? |
@@ -237,6 +240,8 @@ The fictional policy library contains 18 indexed sections: nine HR and nine IT. 
 | Ticket lookup | Show me my open tickets. |
 
 The `list_tickets` and `get_ticket` MCP tools are read-only and employee-scoped. Ticket lookup lists saved Clerix records and indicates recorded monday.com links, but does not read live board-wide data or status changes made externally. A question about making a ticket must not create one; an explicit creation request may call both the local mock and monday.com integration. Missing information such as specific vacancies, salary records, bereavement policy or an office parking allowance must not be fabricated.
+
+Workplace contact requests are routed separately from department identity lookups and transfers. Clerix can explain how to seek help and cite relevant policy, but has no contact directory and cannot call or message a department. Only an explicit ticket creation request can create a support ticket.
 
 Run the natural-language, access-control, source-selection and side-effect regression tests with `python -m pytest -q tests/test_domain_coverage.py tests/test_departments.py tests/test_policy_reasoning.py`.
 
