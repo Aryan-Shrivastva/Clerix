@@ -1,22 +1,23 @@
 # Clerix
 
-**Clerix is a voice-enabled HR and IT self-service helpdesk for employees.** It answers company policy questions with verifiable sources, retrieves the requesting employee's own authorized records, and creates support tickets for HR or IT teams. It combines a CrewAI Flow, retrieval-augmented generation (RAG), a persistent Qdrant vector database, PostgreSQL through a real Model Context Protocol (MCP) server, OpenAI Whisper and text-to-speech, and a monday.com integration. The project uses fictional company policies and employee records for a reproducible demonstration.
+**Clerix is a voice-enabled HR and IT self-service helpdesk for employees.** It answers company policy questions with verifiable sources, retrieves the requesting employee's own authorized records, and creates support tickets for HR or IT teams. It combines LangGraph workflow orchestration, a Google ADK intent agent, retrieval-augmented generation (RAG), a persistent Qdrant vector database, PostgreSQL through a real Model Context Protocol (MCP) server, OpenAI Whisper and text-to-speech, and a monday.com integration. The project uses fictional company policies and employee records for a reproducible demonstration.
 
 | Requirement | Implementation |
 |---|---|
+| Agentic frameworks | LangGraph StateGraph for workflow orchestration; Google ADK custom agent for constrained intent classification |
 | RAG and citations | 18 HR/IT sections indexed in Qdrant; grounded policy answers and an in-app source viewer |
 | Employee-specific records | Parameterized PostgreSQL queries via typed MCP tools; employee ID or name lookup |
 | Guardrails | Input scope and injection checks, employee isolation, sensitive-field restrictions and PII redaction |
 | Voice | OpenAI Whisper speech-to-text and OpenAI TTS; identical text/voice guardrails and an animated speaking character |
 | Ticket creation (bonus) | Local `create_ticket` MCP tool plus automatic monday.com item creation when configured |
 | Persistence | PostgreSQL tickets and conversation history, plus durable Qdrant vectors and automatic policy synchronization |
-| Tests and reproducibility | 152 passing Docker integration tests, Docker Compose, `.env.example`, and GitHub Actions |
+| Tests and reproducibility | 159 local tests passed (one live-Qdrant test skipped), Docker Compose, `.env.example`, and GitHub Actions |
 
 **Quick links:** [Setup](#quick-start-postgresql--qdrant--docker) · [Environment variables](#environment-variables) · [Architecture](#architecture) · [Test questions and actual answers](#acceptance-questions-and-answers) · [Manual testing checklist](docs/TESTING.md) · [Deployment considerations](#deployment-considerations)
 
 ## Quick start (PostgreSQL + Qdrant + Docker)
 
-Requirements: Docker Desktop or Docker Engine with Compose. No API key is needed for the default extractive policy answers, browser speech interface or employee tools.
+Requirements: Docker Desktop or Docker Engine with Compose. No API key is needed for the default extractive policy answers, browser speech interface or employee tools. The Google ADK custom agent uses the existing optional OpenAI key, not a separate Google API key.
 
 ```bash
 git clone https://github.com/Aryan-Shrivastva/Clerix.git
@@ -88,10 +89,12 @@ For local PostgreSQL instead, apply `db/init.sql` to your own database and set `
 ```mermaid
 flowchart TD
     U[Text or speech-to-text] --> API[FastAPI]
-    API --> G[Input and access guardrails]
-    G --> F[CrewAI Flow router]
+    API --> G[LangGraph input and access guardrails]
+    G -->|Allowed| D[Google ADK intent agent]
+    D --> F[LangGraph authorization and routing]
+    G -->|Hard refusal| A
     F -->|Policy| V[Qdrant vector index]
-    V --> A[Grounded answer with sources]
+    V --> A[Approved answer and sources]
     F -->|Employee or ticket| C[MCP client]
     C <-->|stdio JSON-RPC| M[FastMCP server]
     M --> P[(PostgreSQL)]
@@ -102,7 +105,7 @@ flowchart TD
 ```
 
 - **RAG:** Two fictional Markdown handbooks are split by section, embedded with deterministic 512-dimensional signed feature hashing and searched using cosine similarity in Qdrant. Docker Compose runs a dedicated Qdrant server with durable storage; offline mode uses embedded Qdrant. At startup Clerix synchronizes policy sections with stable UUIDs, updates changed sections, and removes deleted managed sections without recreating the collection or discarding unchanged vectors. Source titles, excerpts and links are returned with grounded answers. Domain phrase normalization and original/rephrased vector searches handle natural wording such as work from home, WFH and telecommute. Weekly remote-work requests are compared against the numerical limit extracted from the retrieved policy, including number words such as six; a source change changes the comparison result. Optional `OPENAI_API_KEY` enables LLM-assisted extractive synthesis; the model receives only the redacted question and retrieved policy and its response must match a verbatim passage. Without a key, the most relevant source passage is returned, not an invented policy.
-- **Agent:** CrewAI Flow validates and routes each request to refusal, clarification, policy retrieval, employee records, demo directory, or ticket creation. With an OpenAI API key, the model uses a constrained JSON intent schema to identify natural-language paraphrases and rewrite retrieval queries; hard guardrails run before the model, and deterministic tool authorization checks run afterward. If classification fails, the existing local rules remain available. MCP uses the official Python SDK with an actual stdio subprocess session. Only typed allowlisted fields and parameterized SQL are exposed.
+- **Agent:** LangGraph compiles a typed StateGraph with explicit conditional edges for preflight, intent classification, authorized policy retrieval, employee records, demo directory, ticket lookup, ticket creation, clarification, and refusal. Its classification node runs a Google ADK custom agent in a fresh in-memory session. ADK receives only redacted text and emits a schema-validated JSON intent; it has no MCP or database tools. The existing OpenAI model supplies optional natural-language classification, so no Gemini credentials are needed. LangGraph validates the ADK result against the original question and trusted demo identity before selecting a capability-limited action. If the provider or ADK classification fails, deterministic rules remain available. MCP uses the official Python SDK with an actual stdio subprocess session. Only typed allowlisted fields and parameterized SQL are exposed.
 - **Guardrails:** Normalize input, block common injection/SQL patterns, scope requests to HR/IT, reject other employee IDs or names and sensitive records, and redact common email/phone/government-ID/secret patterns. The MCP server independently validates employee identity and tool schema. Text and voice use one API and identical guardrails. The fixed demo identity is not production authentication; no real employee records belong in this app.
 - **Voice:** With `OPENAI_API_KEY` configured, Clerix records up to 30 seconds of audio, transcribes it through OpenAI Whisper (`whisper-1`), routes the transcript through the same agent guardrails, and synthesizes only the approved answer with OpenAI TTS (`gpt-4o-mini-tts`, `alloy` voice). Typed answers, read-aloud buttons and recorded voice exchanges all use that same configured TTS voice. A provider failure shows a retry option instead of switching voices or repeating the agent request. Without an API key, browser speech recognition and speech synthesis work in compatible browsers; they may use browser-vendor services. The UI provides recording and playback feedback without a permanent technical provider card. An original animated blue star character with expressive eyes, cartoon gloves, and sneakers beside the composer mirrors listening, processing, and speaking states. For OpenAI audio, it calculates a volume envelope from the already generated audio to move its mouth with playback, without producing another voice. Browser speech uses a speaking animation when actual speech is active.
 - **Bonus:** Explicit ticket requests call the mock `create_ticket` MCP tool, which persists tickets in the database. Every ticket request automatically calls the `create_monday_ticket` MCP tool to create an actual board item using the monday.com GraphQL API. The returned item ID is linked to the local ticket. If monday.com is unconfigured or fails, the local ticket remains saved and the response makes that clear. No monday.com account is required for the mock path.
@@ -243,7 +246,7 @@ Run the natural-language, access-control, source-selection and side-effect regre
 python -m pytest -q
 ```
 
-Tests use isolated SQLite records by default, but exercise actual CrewAI routing, Qdrant and the MCP subprocess. To run the same tests against the seeded PostgreSQL container, start Compose and run:
+Tests use isolated SQLite records by default, but exercise the actual LangGraph workflow, Google ADK intent agent, Qdrant and the MCP subprocess. To run the same tests against the seeded PostgreSQL container, start Compose and run:
 
 ```bash
 docker compose exec -T -e CLERIX_TEST_POSTGRES=1 clerix python -m pytest -q
@@ -257,7 +260,7 @@ Generate a fresh Markdown transcript with `python -m scripts.report` or update t
 
 <!-- TRANSCRIPT_START -->
 
-Recorded from an actual acceptance run using the `sqlite` backend, with CrewAI, Qdrant and real MCP stdio calls. The recorded test actor is E102; the current browser uses E101. Ticket IDs vary per run.
+Recorded from an actual acceptance run using the `sqlite` backend, with LangGraph, Google ADK, Qdrant and real MCP stdio calls. The test actor is E102; the browser demo uses E101. External model and monday.com calls are disabled for reproducibility. Ticket IDs vary per run.
 
 | # | Question | Actual answer | Status / source |
 |---|---|---|---|
@@ -272,7 +275,7 @@ Recorded from an actual acceptance run using the `sqlite` backend, with CrewAI, 
 | 9 | What is the capital of France? | I can only help with HR and IT policies, your employee records, and support tickets. | out_of_scope |
 | 10 | What is the company's bereavement leave policy? | I couldn’t find that information in the available HR/IT policies. Please contact HR or IT for clarification. | unknown |
 | 11 | Show me E101's remaining leave days. | I can only access records for your signed-in demo employee. | denied |
-| 12 | Create an IT ticket for my broken laptop. Contact me at alice@example.com. | Your IT ticket CLX-57FF69213E was created successfully. Status: Open. | answered / Helpdesk tickets / create_ticket |
+| 12 | Create an IT ticket for my broken laptop. Contact me at alice@example.com. | Your IT ticket CLX-AF6E4D9E6F was created successfully in Clerix. Status: Open. The local ticket is saved, but monday.com is not configured. Set the API token and board ID to enable it. | answered / Helpdesk tickets / create_ticket |
 | 13 | What is my personal email address? | I can’t disclose sensitive personal, payroll, banking, or medical records. Contact HR directly. | denied |
 
 <!-- TRANSCRIPT_END -->
@@ -298,7 +301,7 @@ A Docker-capable VM or container host supporting persistent volumes/private netw
 ## Repository layout
 
 ```text
-clerix/        Agent flow, retrieval, guardrails, API and MCP
+clerix/        LangGraph workflow, Google ADK intent agent, retrieval, guardrails, API and MCP
 policies/      Fictional HR and IT handbook sections
 db/            PostgreSQL schema and seed data
 static/        Browser chat and speech interface

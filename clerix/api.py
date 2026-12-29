@@ -63,7 +63,7 @@ def home():
 
 @app.get("/api/health")
 def health():
-    return {"status":"ok","database":os.getenv("CLERIX_DB_BACKEND","postgres"),"server_transcription":bool(os.getenv("OPENAI_API_KEY")), "voice_provider":"openai" if os.getenv("OPENAI_API_KEY") else "browser"}
+    return {"status":"ok","database":os.getenv("CLERIX_DB_BACKEND","postgres"),"agent_frameworks":["langgraph","google-adk"],"server_transcription":bool(os.getenv("OPENAI_API_KEY")), "voice_provider":"openai" if os.getenv("OPENAI_API_KEY") else "browser"}
 
 @app.get("/api/policy-index")
 def policy_index_status():

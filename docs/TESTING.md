@@ -1,6 +1,6 @@
 # Clerix manual acceptance checklist
 
-The automated suite has passed 152 tests with real PostgreSQL, Qdrant and MCP in Docker. The checklist below is for a final hands-on demonstration, including external providers and browser behavior that cannot be verified by mocked HTTP tests. Use a dedicated test board and fictional content only. A ticket creation test can create an actual monday.com item and OpenAI voice calls may incur API usage.
+Run the automated suite against the current LangGraph and Google ADK workflow, real PostgreSQL, Qdrant and MCP in Docker. The checklist below is for a final hands-on demonstration, including external providers and browser behavior that cannot be verified by mocked HTTP tests. Use a dedicated test board and fictional content only. A ticket creation test can create an actual monday.com item and OpenAI voice calls may incur API usage.
 
 ## 1. Startup and database checks
 
@@ -16,9 +16,10 @@ docker compose exec -T -e CLERIX_TEST_POSTGRES=1 clerix python -m pytest -q
 ```
 
 - [ ] Three services are running; Clerix and PostgreSQL are healthy.
+- [ ] The health endpoint reports both `langgraph` and `google-adk` in `agent_frameworks`.
 - [ ] The policy-index API reports `backend: remote`, `collection: policies`, 18 indexed sections, 512 dimensions and cosine distance.
 - [ ] The Qdrant dashboard at `http://localhost:6333/dashboard` shows the `policies` collection; inspect a point's `source`, `section`, `text`, and vector.
-- [ ] All 152 tests pass. The known Pydantic dependency warning does not indicate a failing test.
+- [ ] All tests pass; record the test count from the current run.
 - [ ] If live voice is configured, the health response reports `voice_provider: openai`. Do not display environment tokens or private values while recording.
 
 ## 2. RAG: all 18 handbook topics
@@ -125,6 +126,6 @@ docker compose exec -T postgres psql -U clerix -d clerix -c "SELECT ticket_id,em
 - [ ] Capture an injection refusal and unsupported question.
 - [ ] Demonstrate one live voice exchange in the video.
 - [ ] Capture the real matching monday.com item; do not pass off the starter/default board rows as generated tickets.
-- [ ] Show the 152-test terminal result. Keep the Loom under five minutes, hide all `.env` values and private browser tabs, and use a shareable viewer link.
+- [ ] Show the current test terminal result. Keep the Loom under five minutes, hide all `.env` values and private browser tabs, and use a shareable viewer link.
 
 Record actual observations. Do not mark a live integration as passed until you have personally verified the provider response.

@@ -1,6 +1,6 @@
 FROM python:3.12-slim
 WORKDIR /app
-ENV PYTHONUNBUFFERED=1 CREWAI_DISABLE_TELEMETRY=true OTEL_SDK_DISABLED=true
+ENV PYTHONUNBUFFERED=1 OTEL_SDK_DISABLED=true LANGSMITH_TRACING=false
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY clerix ./clerix

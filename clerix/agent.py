@@ -1,15 +1,17 @@
-"""CrewAI Flow routes only through capability-limited nodes."""
+"""LangGraph helpdesk workflow with an isolated Google ADK intent agent."""
 import os
 import re
+from typing import TypedDict
 
 from clerix.config import EMPLOYEES, EMPLOYEE_NAMES
-from crewai.flow.flow import Flow, start, router, listen
-from clerix.guardrails import blocked, normalize, redact, TICKET, INJECTION, DIRECTORY, OUTSIDE, named_employees, EMPLOYEE_ID, ticket_authorized
+from langgraph.graph import StateGraph, START, END
+from clerix.adk_agent import classify_with_adk
+from clerix.guardrails import normalize, redact, TICKET, INJECTION, named_employees, EMPLOYEE_ID
 from clerix.retrieval import INDEX
 from clerix.mcp_client import call_tool
 from clerix.intent import classify
-from clerix.policy_reasoning import remote_work_count, bounded_policy_answer
-from clerix.routing import employee_field, preflight, resolve, TICKET_ID
+from clerix.policy_reasoning import bounded_policy_answer
+from clerix.routing import preflight, resolve, TICKET_ID
 from clerix.domain import policy_topics, UNSUPPORTED_TOPIC
 
 UNKNOWN = "I couldn’t find that information in the available HR/IT policies. Please contact HR or IT for clarification."
@@ -47,45 +49,66 @@ async def grounded_answer(question, policy):
         pass
     return policy["text"]
 
-class HelpdeskFlow(Flow):
-    @start()
-    async def validate(self):
-        q = normalize(self.state["question"])
-        self.state["question"] = q
-        # Never send a rejected request to an external classifier. All routing
-        # rules are centralized and testable independently of the LLM.
-        decision = preflight(q,self.state["actor"])
-        if not decision:
-            intent = await classify(q)
-            decision = resolve(q,self.state["actor"],intent)
-        self.state["refusal"] = decision.refusal
-        self.state["field"] = decision.field
-        self.state["model_intent"] = decision.kind
-        self.state["search_query"] = decision.query or q
-        self.state["ticket_category"] = decision.category
+class HelpdeskState(TypedDict, total=False):
+    question: str
+    actor: str
+    model_intent: str
+    refusal: tuple[str, str] | None
+    field: str | None
+    search_query: str
+    ticket_category: str | None
+    response: dict
 
-    @router(validate)
-    def route(self):
-        return self.state["model_intent"]
 
-    @listen("greeting")
-    def answer_greeting(self):
+def decision_update(decision, question):
+    return {
+        "model_intent": decision.kind,
+        "refusal": decision.refusal,
+        "field": decision.field,
+        "search_query": decision.query or question,
+        "ticket_category": decision.category,
+    }
+
+
+def validate(state: HelpdeskState) -> dict:
+    question = normalize(state["question"])
+    decision = preflight(question, state["actor"])
+    # Hard denials, greetings and the demo directory bypass the ADK agent.
+    update = decision_update(decision, question) if decision else {"model_intent": "classify_intent"}
+    return {"question": question, **update}
+
+
+async def classify_intent(state: HelpdeskState) -> dict:
+    question = state["question"]
+    intent = await classify_with_adk(question, classify)
+    # The ADK output is advisory. Resolve against the original input and
+    # trusted employee identity before choosing any tool-capable graph node.
+    return decision_update(resolve(question, state["actor"], intent), question)
+
+
+def next_node(state: HelpdeskState) -> str:
+    return state["model_intent"]
+
+
+class HelpdeskActions:
+    """Capability-limited handlers invoked only by the authorized graph edge."""
+
+    def __init__(self, state: HelpdeskState):
+        self.state = state
+
+    async def answer_greeting(self):
         return result("Hi! I can help with company HR and IT policies, your leave balance and employee records, or creating a support ticket. What would you like to know?")
 
-    @listen("unknown")
-    def unavailable_answer(self):
+    async def unavailable_answer(self):
         return result(UNKNOWN,"unknown")
 
-    @listen("clarification")
-    def clarify(self):
+    async def clarify(self):
         return result("Could you clarify the HR or IT issue, whose record you want to check, or whether you want me to create a support ticket?", "clarification")
 
-    @listen("reject")
-    def refuse(self):
+    async def refuse(self):
         status, message = self.state["refusal"]
         return result(message,status)
 
-    @listen("policy")
     async def answer_policy(self):
         question = self.state["question"]
         # No guessing on explicit policy topics not covered by the handbook.
@@ -154,15 +177,12 @@ class HelpdeskFlow(Flow):
         except Exception:
             return result("The department directory is temporarily unavailable. Please contact HR or try again later.", "unavailable")
 
-    @listen("departments")
     async def list_departments(self):
         return await self.department_information()
 
-    @listen("department_transfer")
     async def advise_department_transfer(self):
         return await self.department_information(transfer=True)
 
-    @listen("directory")
     async def employee_directory(self):
         try:
             data = await call_tool(self.state["actor"], "list_demo_employees", {})
@@ -171,7 +191,6 @@ class HelpdeskFlow(Flow):
         except Exception:
             return result("The demo employee directory is temporarily unavailable.", "unavailable")
 
-    @listen("employee")
     async def answer_employee(self):
         field = self.state["field"]
         q = self.state["question"]
@@ -192,7 +211,6 @@ class HelpdeskFlow(Flow):
         except Exception:
             return result("Employee records are temporarily unavailable. Please try again later.","unavailable")
 
-    @listen("ticket_lookup")
     async def look_up_tickets(self):
         question = self.state["question"]
         actor = self.state["actor"]
@@ -225,7 +243,6 @@ class HelpdeskFlow(Flow):
         except Exception:
             return result("Your ticket records are temporarily unavailable. Please try again later.","unavailable")
 
-    @listen("ticket")
     async def issue_ticket(self):
         q = self.state["question"]
         category = "HR" if re.search(r"\b(?:hr|payroll|salary|leave|expense|reimbursement|department|transfer|parental|maternity|paternity|payslip|benefit)\b",q,re.I) and not re.search(r"\bit\s+ticket\b",q,re.I) else "IT"
@@ -254,11 +271,50 @@ class HelpdeskFlow(Flow):
         except Exception:
             return result("I couldn’t create the ticket right now. Please try again later.","unavailable")
 
+# Each route has exactly one handler, with no model-controlled edges.
+ACTION_NODES = {
+    "greeting": "answer_greeting",
+    "unknown": "unavailable_answer",
+    "clarification": "clarify",
+    "reject": "refuse",
+    "policy": "answer_policy",
+    "departments": "list_departments",
+    "department_transfer": "advise_department_transfer",
+    "directory": "employee_directory",
+    "employee": "answer_employee",
+    "ticket_lookup": "look_up_tickets",
+    "ticket": "issue_ticket",
+}
+
+
+def action_node(method_name):
+    async def run(state: HelpdeskState) -> dict:
+        handler = getattr(HelpdeskActions(state), method_name)
+        return {"response": await handler()}
+    return run
+
+
+def build_graph():
+    graph = StateGraph(HelpdeskState)
+    graph.add_node("validate", validate)
+    graph.add_node("classify_intent", classify_intent)
+    for route, method in ACTION_NODES.items():
+        graph.add_node(route, action_node(method))
+        graph.add_edge(route, END)
+    graph.add_edge(START, "validate")
+    routing = {route: route for route in ACTION_NODES}
+    graph.add_conditional_edges("validate", next_node, {**routing, "classify_intent": "classify_intent"})
+    graph.add_conditional_edges("classify_intent", next_node, routing)
+    return graph.compile()
+
+
+HELPDESK_GRAPH = build_graph()
+
+
 async def ask(question, actor="E102"):
     if actor not in EMPLOYEES:
-        return result("Invalid demo employee identity.","denied")
-    if not question.strip() or len(question)>2000:
-        return result("Please enter a question of 1–2000 characters.","clarification")
-    flow = HelpdeskFlow(tracing=False)
-    return await flow.kickoff_async(inputs={"question":question,"actor":actor})
-
+        return result("Invalid demo employee identity.", "denied")
+    if not question.strip() or len(question) > 2000:
+        return result("Please enter a question of 1-2000 characters.", "clarification")
+    state = await HELPDESK_GRAPH.ainvoke({"question": question, "actor": actor})
+    return state["response"]

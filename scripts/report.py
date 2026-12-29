@@ -10,6 +10,9 @@ from clerix.config import ROOT
 
 async def main(update=False):
     os.environ.pop("OPENAI_API_KEY",None)
+    # Acceptance transcripts exercise the local ticket tool, not a real board.
+    os.environ.pop("MONDAY_API_TOKEN",None)
+    os.environ.pop("MONDAY_BOARD_ID",None)
     lines = ["| # | Question | Actual answer | Status / source |",
              "|---|---|---|---|"]
     for i,(q,status,expected,section) in enumerate(CASES,1):
@@ -19,7 +22,7 @@ async def main(update=False):
         clean=lambda s: s.replace("|","\\|").replace("\n"," ")
         lines.append(f"| {i} | {clean(q)} | {clean(data['answer'])} | {data['status']}"+(f" / {src}" if src else "")+" |")
     backend=os.environ.get("CLERIX_DB_BACKEND","postgres")
-    report=f"Recorded from an actual acceptance run using the `{backend}` backend, with CrewAI, Qdrant and real MCP stdio calls. Ticket IDs vary per run.\n\n"+"\n".join(lines)
+    report=f"Recorded from an actual acceptance run using the `{backend}` backend, with LangGraph, Google ADK, Qdrant and real MCP stdio calls. The test actor is E102; the browser demo uses E101. External model and monday.com calls are disabled for reproducibility. Ticket IDs vary per run.\n\n"+"\n".join(lines)
     if update:
         path=ROOT/"README.md"
         text=path.read_text(encoding="utf-8-sig")
